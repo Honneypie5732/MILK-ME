@@ -64,39 +64,51 @@ Tested with Python 3.9 and PyTorch 1.12 (CUDA 11.6). The Vision Mamba blocks req
 
 ---
 
-## Before running: adjust the paths
+## Before running: data layout and paths
 
-The released code is the code that produced the paper, and it still contains the
-absolute paths of the server on which the experiments were run
-(`/data2/zqy/DepMamba/...`). These are **three kinds of entry**, and all of them have
-to be edited before the code will run on another machine:
+Two different conventions coexist in the released code, and both are intentional.
 
-| Where | Example | Meaning |
+**Configurations (`configs/*.yaml`) use repository-relative paths.** They expect the
+data under `<repo>/data/milk` and write to `<repo>/runs/...`:
+
+```yaml
+data_dir: "data/milk"
+save_dir: "runs/1031Video_select/256layer2"
+```
+
+So if you unpack the archives into `MILK-ME/data/milk/` and run every command from the
+repository root, **the configuration files need no edit at all**.
+
+**Entry scripts (`mer/*.py`, `hedonic/*.py`) still contain the absolute paths of the
+server on which the experiments were run**, because that is the code that produced the
+paper. Three kinds of line have to be edited:
+
+| Line in the script | Example value | What it points to |
 |---|---|---|
-| `configs/*.yaml` - `data_dir` | `/data2/zqy/DepMamba/milk` | directory holding the annotation csv and the feature archives |
-| `configs/*.yaml` - `save_dir` | `/data2/zqy/DepMamba/save_path/...` | where checkpoints and logs are written |
-| `mer/*.py`, `hedonic/*.py` - `CONFIG_PATH` | `/data2/zqy/DepMamba/config/config_milkmeCAT_256layer2.yaml` | the yaml used by that entry script |
-| `mer/*.py`, `hedonic/*.py` - `sub_path` | `/data2/zqy/DepMamba/All_sub.txt` | the subject list defining the LOSO folds |
-| `mer/*.py`, `hedonic/*.py` - `log_dir` | `/data2/zqy/DepMamba/logs/{trainMark}` | CSV logger output |
+| `CONFIG_PATH` | `/data2/zqy/DepMamba/config/config_milkmeCAT_256layer2.yaml` | the yaml used by that entry script |
+| `sub_path` | `/data2/zqy/DepMamba/All_sub.txt` | the subject list defining the LOSO folds |
+| `args.log_dir` | `/data2/zqy/DepMamba/logs/{trainMark}` | CSV logger output |
 
-Find them all with
+Point `CONFIG_PATH` at `configs/<the same file>.yaml`, `sub_path` at
+`splits/mer_subjects.txt` (public datasets) or `splits/milk_subjects.txt` (milk), and
+`log_dir` at `logs/`. Find all of them with
 
 ```bash
-grep -rn "/data2/zqy" configs/ mer/ hedonic/
+grep -rn "/data2/zqy" mer/ hedonic/
 ```
 
 or, under Windows PowerShell,
 
 ```powershell
-Get-ChildItem configs,mer,hedonic -Recurse -Include *.py,*.yaml |
+Get-ChildItem mer,hedonic -Recurse -Include *.py |
     Select-String -Pattern "/data2/zqy" |
     Select-Object Filename, LineNumber
 ```
 
-and replace the prefix with the location of your own copy of the data. The directory
-that the configs call `milk` is the one described in the next section: it holds the
-annotation table, the flow features, the ME features and the three public MER feature
-sets. No other change to the code is required.
+(The configuration files are already free of absolute paths, so the search only finds
+the entry scripts: 34 lines in total.)
+
+No other change to the code is required.
 
 ## Data
 
@@ -117,8 +129,9 @@ consent records.
 After downloading:
 
 ```bash
-mkdir -p /data2/zqy/DepMamba/milk        # or any directory you prefer
-cd  /data2/zqy/DepMamba/milk
+cd MILK-ME
+mkdir -p data/milk
+cd data/milk
 tar -xf ~/Downloads/flow_l015.tar.gz     # -> MILK_select_npz_features/
 tar -xf ~/Downloads/me_features.tar.gz   # -> ME_opep90feature_mamba_extractMILK_select/
 tar -xf ~/Downloads/flow_short.tar.gz    # -> MILK_select_npz_features_short/
@@ -139,8 +152,10 @@ The directory is expected to contain
 └── data_apex.csv
 ```
 
-If you keep the original prefix `/data2/zqy/DepMamba/` and unpack the archives there,
-the code runs without any edit.
+The configuration files resolve `data/milk` relative to the repository root, so the
+archives have to be unpacked there (or `data_dir` in the yaml edited accordingly).
+The entry scripts, in contrast, still hold absolute paths and must be edited as
+described in the previous section.
 
 ---
 
@@ -153,7 +168,7 @@ Windows PowerShell, drop the `\` line continuations and use `$env:DATA` instead 
 Set one variable first - the directory described above - and use it throughout:
 
 ```bash
-DATA=/data2/zqy/DepMamba/milk        # change to your own data directory
+DATA=data/milk        # relative to the repository root, as the configs expect
 ```
 
 ### 1. Explicit folds
