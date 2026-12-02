@@ -1,57 +1,67 @@
 # Collect the model code into the repository skeleton.
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\collect_code.ps1
+#   cd <code-dir>
+#   powershell -ExecutionPolicy Bypass -File scripts\collect_code.ps1 -Src "."
 #
-# Adjust $src if the code lives elsewhere. Nothing is deleted; files are copied.
+# The source root is passed as a parameter so that this file contains no
+# non-ASCII characters (Windows PowerShell 5.1 reads .ps1 as ANSI otherwise).
+
+param(
+    [Parameter(Mandatory = $true)][string]$Src,
+    [string]$Repo = ""
+)
 
 $ErrorActionPreference = "Stop"
 
-$src  = "H:\zqy\代码"
-$repo = Split-Path -Parent $PSScriptRoot
+# $PSScriptRoot is not available inside the param block, so resolve it here.
+if ([string]::IsNullOrWhiteSpace($Repo)) {
+    if ([string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+        throw "cannot determine the repository root; pass -Repo <path>"
+    }
+    $Repo = Split-Path -Parent $PSScriptRoot
+}
+
+if (-not (Test-Path $Src)) { throw "source not found: $Src" }
+if (-not (Test-Path $Repo)) { throw "repository not found: $Repo" }
+Write-Host ("source     : {0}" -f (Resolve-Path $Src).Path)
+Write-Host ("repository : {0}" -f (Resolve-Path $Repo).Path)
+
+$script:copied = 0
 
 function Copy-Set {
-    param([string]$from, [string]$to, [string[]]$filters)
-    New-Item -ItemType Directory -Force -Path $to | Out-Null
-    foreach ($f in $filters) {
-        $items = Get-ChildItem -Path (Join-Path $from $f) -File -ErrorAction SilentlyContinue
-        foreach ($i in $items) {
-            Copy-Item $i.FullName -Destination (Join-Path $to $i.Name) -Force
-            Write-Host ("  {0}" -f $i.Name)
+    param([string]$From, [string]$To, [string[]]$Filters)
+    if (-not (Test-Path $From)) { Write-Host "  [missing] $From"; return }
+    New-Item -ItemType Directory -Force -Path $To | Out-Null
+    foreach ($f in $Filters) {
+        Get-ChildItem -Path (Join-Path $From $f) -File -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName -Destination (Join-Path $To $_.Name) -Force
+            Write-Host ("    {0}" -f $_.Name)
+            $script:copied++
         }
     }
 }
 
-Write-Host "MER pre-training -> mer/"
-Copy-Set -from "$src\MWACT" -to "$repo\mer" -filters @(
-    "main_lmvd_*.py", "All_sub.txt", "data_apex.csv"
-)
-Copy-Set -from "$src\MWACT\datasets" -to "$repo\mer\datasets" -filters @("*.py")
-Copy-Set -from "$src\MWACT\models"   -to "$repo\mer\models"   -filters @("*.py")
+Write-Host "MER -> mer/"
+Copy-Set -From (Join-Path $Src "MWACT") -To (Join-Path $Repo "mer") `
+         -Filters @("main_lmvd_*.py", "data_apex.csv", "All_sub.txt")
+Copy-Set -From (Join-Path $Src "MWACT\datasets") -To (Join-Path $Repo "mer\datasets") -Filters @("*.py")
+Copy-Set -From (Join-Path $Src "MWACT\models")   -To (Join-Path $Repo "mer\models")   -Filters @("*.py")
 
-Write-Host "Hedonic prediction -> hedonic/"
-Copy-Set -from "$src\MWACT" -to "$repo\hedonic" -filters @(
-    "main_256layer2*.py", "main_256layer1_milkMaE.py"
-)
-$e4 = "$src\MWACT\..\DepMamba\E4"
-if (Test-Path $e4) {
-    Copy-Set -from $e4 -to "$repo\hedonic" -filters @(
-        "main_ablation.py", "milk_data.py", "common.py", "lstm_model.py", "short_flow.py"
-    )
-} else {
-    Write-Host "  [skip] E4 pack not found at $e4 - copy main_ablation.py / milk_data.py manually"
-}
+Write-Host "Hedonic -> hedonic/"
+Copy-Set -From (Join-Path $Src "MWACT") -To (Join-Path $Repo "hedonic") `
+         -Filters @("main_256layer2.py", "main_256layer2_noME.py", "main_256layer1_milkMaE.py")
+Copy-Set -From (Join-Path $Src "E4") -To (Join-Path $Repo "hedonic") `
+         -Filters @("main_ablation.py", "milk_data.py", "common.py", "lstm_model.py", "short_flow.py")
 
 Write-Host "Preprocessing -> preprocessing/"
-Copy-Set -from "$src\WACT\preprocess" -to "$repo\preprocessing" -filters @(
-    "construct_EXPR.py", "split_EXPR.py", "construct_EXPR_ablationRefimg.py"
-)
-Copy-Set -from "$src\WACT\R6C3" -to "$repo\preprocessing" -filters @(
-    "OPprocess_lambdaSweep.py"
-)
+Copy-Set -From (Join-Path $Src "WACT\preprocess") -To (Join-Path $Repo "preprocessing") `
+         -Filters @("construct_EXPR.py", "split_EXPR.py", "construct_EXPR_ablationRefimg.py")
+Copy-Set -From (Join-Path $Src "WACT\R6C3") -To (Join-Path $Repo "preprocessing") `
+         -Filters @("OPprocess_lambdaSweep.py")
 
 Write-Host "Configs -> configs/"
-Copy-Set -from "$src\MWACT\config" -to "$repo\configs" -filters @("*.yaml")
+Copy-Set -From (Join-Path $Src "MWACT\config") -To (Join-Path $Repo "configs") -Filters @("*.yaml")
 
 Write-Host ""
-Write-Host "Done. Next: review the tree, remove absolute paths from configs, then:"
-Write-Host "  git init; git add .; git commit -m 'initial release'"
+Write-Host ("copied {0} files" -f $script:copied)
+Write-Host "next: remove absolute paths, then git add / commit / push"

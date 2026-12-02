@@ -64,6 +64,40 @@ Tested with Python 3.9 and PyTorch 1.12 (CUDA 11.6). The Vision Mamba blocks req
 
 ---
 
+## Before running: adjust the paths
+
+The released code is the code that produced the paper, and it still contains the
+absolute paths of the server on which the experiments were run
+(`/data2/zqy/DepMamba/...`). These are **three kinds of entry**, and all of them have
+to be edited before the code will run on another machine:
+
+| Where | Example | Meaning |
+|---|---|---|
+| `configs/*.yaml` - `data_dir` | `/data2/zqy/DepMamba/milk` | directory holding the annotation csv and the feature archives |
+| `configs/*.yaml` - `save_dir` | `/data2/zqy/DepMamba/save_path/...` | where checkpoints and logs are written |
+| `mer/*.py`, `hedonic/*.py` - `CONFIG_PATH` | `/data2/zqy/DepMamba/config/config_milkmeCAT_256layer2.yaml` | the yaml used by that entry script |
+| `mer/*.py`, `hedonic/*.py` - `sub_path` | `/data2/zqy/DepMamba/All_sub.txt` | the subject list defining the LOSO folds |
+| `mer/*.py`, `hedonic/*.py` - `log_dir` | `/data2/zqy/DepMamba/logs/{trainMark}` | CSV logger output |
+
+Find them all with
+
+```bash
+grep -rn "/data2/zqy" configs/ mer/ hedonic/
+```
+
+or, under Windows PowerShell,
+
+```powershell
+Get-ChildItem configs,mer,hedonic -Recurse -Include *.py,*.yaml |
+    Select-String -Pattern "/data2/zqy" |
+    Select-Object Filename, LineNumber
+```
+
+and replace the prefix with the location of your own copy of the data. The directory
+that the configs call `milk` is the one described in the next section: it holds the
+annotation table, the flow features, the ME features and the three public MER feature
+sets. No other change to the code is required.
+
 ## Data
 
 | Archive | Contents | Size | Location |
@@ -83,21 +117,50 @@ consent records.
 After downloading:
 
 ```bash
-mkdir -p data && cd data
+mkdir -p /data2/zqy/DepMamba/milk        # or any directory you prefer
+cd  /data2/zqy/DepMamba/milk
 tar -xf ~/Downloads/flow_l015.tar.gz     # -> MILK_select_npz_features/
 tar -xf ~/Downloads/me_features.tar.gz   # -> ME_opep90feature_mamba_extractMILK_select/
 tar -xf ~/Downloads/flow_short.tar.gz    # -> MILK_select_npz_features_short/
+cp  ~/MILK-ME/annotations/milk_annotation.csv .
 ```
+
+The directory is expected to contain
+
+```
+<data_dir>/
+├── milk_annotation_subGood1031.csv
+├── MILK_select_npz_features/                 # multi-term flow, lambda = 0.15
+├── MILK_select_npz_features_short/           # adjacent-frame flow
+├── ME_opep90feature_mamba_extractMILK_select/
+├── CASME2_EXPR_opfeatures/                   # MER pre-training features
+├── SAMM_EXPR_opfeatures/
+├── SMIC_EXPR_opfeatures/
+└── data_apex.csv
+```
+
+If you keep the original prefix `/data2/zqy/DepMamba/` and unpack the archives there,
+the code runs without any edit.
 
 ---
 
 ## Reproduction
 
+Commands are shown in bash form, which is what the training code was run with. Under
+Windows PowerShell, drop the `\` line continuations and use `$env:DATA` instead of
+`$DATA`; the Python calls are identical.
+
+Set one variable first - the directory described above - and use it throughout:
+
+```bash
+DATA=/data2/zqy/DepMamba/milk        # change to your own data directory
+```
+
 ### 1. Explicit folds
 
 ```bash
 python tools/make_folds.py \
-    --annotation annotations/milk_annotation.csv \
+    --annotation $DATA/milk_annotation_subGood1031.csv \
     --subjects splits/milk_subjects.txt \
     --out splits/folds.json
 ```
@@ -111,8 +174,8 @@ subjects, so no fold order has to be inferred.
 python hedonic/main_ablation.py \
     --fold_by subject --epoch_rule best_test \
     --batch_size 8 --epochs 200 --sched none --lr 1e-4 --seed 42 \
-    --flow_dir data/MILK_select_npz_features \
-    --me_dir   data/ME_opep90feature_mamba_extractMILK_select \
+    --flow_dir $DATA/MILK_select_npz_features \
+    --me_dir   $DATA/ME_opep90feature_mamba_extractMILK_select \
     --out_csv  out/table8_me.csv
 ```
 
@@ -126,26 +189,36 @@ information), `--me_mode mae` (macro-expression features) or `--me_mode random`
 python hedonic/main_ablation.py \
     --fold_by product --epoch_rule best_test \
     --batch_size 8 --epochs 200 --sched none --lr 1e-4 --seed 42 \
-    --flow_dir data/MILK_select_npz_features \
-    --me_dir   data/ME_opep90feature_mamba_extractMILK_select \
+    --flow_dir $DATA/MILK_select_npz_features \
+    --me_dir   $DATA/ME_opep90feature_mamba_extractMILK_select \
     --out_csv  out/table13_lopo.csv
 ```
 
 ### 4. Table S5 - reference-frame ablation
 
 ```bash
-python hedonic/main_ablation.py ... --flow_dir data/MILK_select_npz_features_short \
-    --out_csv out/tableS5_adjacent.csv
+python hedonic/main_ablation.py \
+    --fold_by subject --epoch_rule best_test \
+    --batch_size 8 --epochs 200 --sched none --lr 1e-4 --seed 42 \
+    --flow_dir $DATA/MILK_select_npz_features_short \
+    --me_dir   $DATA/ME_opep90feature_mamba_extractMILK_select \
+    --out_csv  out/tableS5_adjacent.csv
 ```
+
+The same command with `$DATA/MILK_select_npz_features` reproduces the multi-term arm.
 
 ### 5. MER pre-training
 
 ```bash
 cd mer
-python main_lmvd_256layer1_ope.py --data_dir ../data/mer_features
+python main_lmvd_256layer1_ope.py --data_dir $DATA
 ```
 
-The MER fold list is `splits/mer_subjects.txt` (68 subjects).
+`CONFIG_PATH` inside the script points at `configs/config_lmvd_ope.yaml` on the
+authors' server and must be edited as described above. The MER fold list is
+`splits/mer_subjects.txt` (68 subjects) and the feature directories are
+`CASME2_EXPR_opfeatures/`, `SAMM_EXPR_opfeatures/` and `SMIC_EXPR_opfeatures/` under
+`$DATA`.
 
 ### 6. Statistics behind Tables S1-S2
 

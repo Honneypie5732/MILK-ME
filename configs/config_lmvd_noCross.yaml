@@ -1,0 +1,59 @@
+data_dir: "data/milk"
+train_gender: both
+test_gender: both
+seed: 42
+
+model: DepMamba
+dataset: lmvd #MILK or lmvd(ME)
+train: True
+val: True
+test: True
+epochs: 100
+batch_size: 16
+learning_rate: 8e-5
+lr_scheduler: cos
+if_wandb: false
+save_dir: "runs/ME256/noCross_256layer1"
+# gpu: '1'
+device:
+  # - "cuda:1"
+  # - "cuda:2"
+  # - "cuda:0"
+  - "cuda:3"
+
+mmmamba_lmvd:
+  audio_input_size: 1024 # VGGish for LMVD
+  video_input_size: 1024
+  mm_input_size: 256
+  mm_output_sizes: [256]
+  dropout: 0.1
+  cls_size: 3
+  d_ffn: 1024 
+  num_layers: 1
+  activation: 'GELU'
+  causal: false
+
+  mamba_config:
+    d_state: 16 
+    expand: 4 
+    d_conv: 4 
+    bidirectional: true
+
+mmmamba_MILK:
+  audio_input_size: 1024 # VGGish for LMVD
+  video_input_size: 1024
+  mm_input_size: 128
+  mm_output_sizes: [128,256,512]
+  dropout: 0.1
+  cls_size: 5
+  d_ffn: 1024 
+  num_layers: 1
+  activation: 'GELU'
+  causal: false
+  pretrained_model_path: 
+
+  mamba_config:
+    d_state: 16 
+    expand: 4 
+    d_conv: 4 
+    bidirectional: true   
