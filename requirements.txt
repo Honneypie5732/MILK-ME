@@ -1,0 +1,13 @@
+numpy>=1.21
+pandas>=1.3
+scipy>=1.7
+scikit-learn>=1.0
+PyYAML>=5.4
+opencv-python>=4.5
+opencv-contrib-python>=4.5
+torch>=1.12
+tqdm>=4.62
+
+# Vision Mamba blocks (CUDA only; the CPU fallback in models/DepMamba.py does not need it)
+# mamba-ssm>=1.1
+# causal-conv1d>=1.1

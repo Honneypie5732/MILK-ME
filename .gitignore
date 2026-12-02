@@ -1,0 +1,32 @@
+# data and large artefacts: fetched from Zenodo, never committed
+data/
+*.tar.gz
+*.npz
+*.npy
+*.pkl
+*.pt
+*.pth
+features/
+checkpoints/
+
+# run outputs
+out/
+logs/
+runs/
+*.csv
+!predictions/*.csv
+!annotations/*.csv
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+*.egg-info/
+
+# editors / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
