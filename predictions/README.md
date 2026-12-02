@@ -19,6 +19,11 @@ sub001,B,5,4,0.01,0.03,0.20,0.51,0.25
 
 ## Files
 
+One file per reported table, named after the table it supports. The CSVs are produced
+by the training runs described in the main README (the trainer writes fold-level
+summaries; the per-clip file is the same predictions aggregated differently) and are
+included in the public release of this repository.
+
 | File | Reported in | Content |
 |---|---|---|
 | `table8_me.csv` | Table 8 (with ME) | 1030 clips, seed 42 |
